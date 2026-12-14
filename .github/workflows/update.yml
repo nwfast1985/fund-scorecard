@@ -1,0 +1,36 @@
+name: Nightly fund update
+
+on:
+  schedule:
+    # 9:15 pm Eastern (01:15 UTC), Tuesday through Saturday, after Fidelity posts NAVs
+    - cron: "15 1 * * 2-6"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Pull prices and rebuild data
+        env:
+          TIINGO_KEY: ${{ secrets.TIINGO_KEY }}
+        run: |
+          if [ "$(date -u +%d)" -le "03" ]; then
+            python scripts/update.py --assets
+          else
+            python scripts/update.py
+          fi
+      - name: Save results
+        run: |
+          git config user.name  "scorecard-bot"
+          git config user.email "scorecard-bot@users.noreply.github.com"
+          git add data.json snapshots
+          git diff --cached --quiet || git commit -m "Update data $(date -u +%F)"
+          git push
