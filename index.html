@@ -34,6 +34,8 @@ h1{font-size:40px;line-height:1.08;font-weight:700;letter-spacing:-0.03em;margin
 .tile .k{font-size:13px;color:var(--muted);font-weight:500}
 .tile .v{font-size:28px;font-weight:700;letter-spacing:-0.03em;margin-top:6px;font-variant-numeric:tabular-nums}
 .tile .s{font-size:13px;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums}
+.tile .s2{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--muted);margin-top:12px;padding-top:10px;border-top:1px solid var(--line2);font-variant-numeric:tabular-nums}
+.tile .s2 b{font-weight:600;font-size:14px}
 .up{color:rgb(var(--pos))} .dn{color:rgb(var(--neg))}
 
 /* highlight row */
@@ -307,7 +309,7 @@ body.premium{--paper:#0B0D12;--card:rgba(255,255,255,.035);--ink:#F3EFE6;--ink2:
   var D,catStats={},visibleCols;
 
   function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
-  function pct(v,plus){if(v==null)return '–';var s=Math.abs(v).toFixed(1);return (v<0?'−':(plus&&v>0?'+':''))+s+'%'}
+  function pct(v,plus){if(v==null)return '–';var s=Math.abs(v).toFixed(1);if(s==='0.0')return '0.0%';return (v<0?'−':(plus&&v>0?'+':''))+s+'%'}
   function num(v){return v==null?'–':Math.abs(v).toFixed(1)}
   function money(v){if(v==null)return '–';if(v>=1000)return '$'+(v/1000).toFixed(v>=10000?0:1)+'B';return '$'+Math.round(v)+'M'}
   function fmtDate(s){var p=s.split('-');var d=new Date(+p[0],+p[1]-1,+p[2]);return d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}
@@ -353,8 +355,11 @@ body.premium{--paper:#0B0D12;--card:rgba(255,255,255,.035);--ink:#F3EFE6;--ink2:
       var d=el('div','tile');
       d.appendChild(el('div','k',ix.name));
       var y=ix.ret.ytd;
-      var v=el('div','v '+(y<0?'dn':'up'),pct(y,true));d.appendChild(v);
-      d.appendChild(el('div','s','YTD · 1Y '+pct(ix.ret.y1,true)));
+      var v=el('div','v'+(y==null||Math.abs(y)<0.05?'':(y<0?' dn':' up')),pct(y,true));d.appendChild(v);
+      d.appendChild(el('div','s','Year to date'));
+      var o=ix.ret.y1,r1=el('div','s2');r1.appendChild(el('span',null,'1 year'));
+      r1.appendChild(el('b',o==null||Math.abs(o)<0.05?'':(o<0?'dn':'up'),pct(o,true)));
+      d.appendChild(r1);
       t.appendChild(d);
     });
   }
