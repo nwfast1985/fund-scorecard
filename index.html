@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fidelity Fund Scorecard</title>
+<meta name="claude:search" content="A sortable scorecard of about 200 Fidelity mutual funds and sector ETFs with trailing returns, risk, assets and a color-coded performance signal. Filter by category, search by ticker, star favorite funds and sort by any time period. Clean light layout with index tiles and a heat-shaded returns table, similar to a newsletter fund scorecard.">
+<meta name="color-scheme" content="light">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F5F3EE; --card:#FFFFFF; --ink:#141821; --ink2:#3B4150; --muted:#737887;
+  --line:#E5E2DA; --line2:#EFEDE7; --navy:#16284A; --gold:#A8843A;
+  --pos:30,122,79; --neg:180,73,58;
+  --leader:#1D4ED8; --strong:#DCE7FB; --strongInk:#1E3A8A; --fair:#EEEDE9; --fairInk:#5B606C; --lag:#F6E3DF; --lagInk:#9A3B2C;
+  --r:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink);
+  font-family:Figtree,-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Helvetica,Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;letter-spacing:-0.005em}
+.wrap{max-width:1280px;margin:0 auto;padding:40px 32px 56px}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin:0 0 6px}
+h1{font-size:40px;line-height:1.08;font-weight:700;letter-spacing:-0.03em;margin:0}
+.sub{color:var(--muted);font-size:15px;margin:10px 0 0}
+.sub b{color:var(--ink2);font-weight:600}
+.rule{height:1px;background:var(--line);margin:28px 0}
+
+/* index tiles */
+.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px}
+.tile .k{font-size:13px;color:var(--muted);font-weight:500}
+.tile .v{font-size:28px;font-weight:700;letter-spacing:-0.03em;margin-top:6px;font-variant-numeric:tabular-nums}
+.tile .s{font-size:13px;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums}
+.up{color:rgb(var(--pos))} .dn{color:rgb(var(--neg))}
+
+/* highlight row */
+.high{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+.hl{background:var(--navy);color:#fff;border-radius:var(--r);padding:18px 20px;display:flex;flex-direction:column;justify-content:space-between;min-height:104px}
+.hl .k{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.62);font-weight:600}
+.hl .row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:10px}
+.hl .name{font-size:17px;font-weight:600;line-height:1.25}
+.hl .name{min-width:0}
+.hl .name small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;color:rgba(255,255,255,.62);font-weight:500;margin-top:2px}
+.hl .num{font-size:32px;font-weight:700;letter-spacing:-0.03em;color:#E2C27A;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* controls */
+.controls{margin:32px 0 14px}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:0 0 14px}
+.count{color:var(--muted);font-size:14px}
+.count b{color:var(--ink);font-weight:600}
+.tools{display:flex;gap:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 auto}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;font-weight:500;cursor:pointer;transition:all .15s}
+.chip:hover{border-color:#cfcbc1}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.chip .c{opacity:.55;margin-left:6px;font-variant-numeric:tabular-nums}
+.search,.select{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:9px 16px;font:inherit;font-size:14px;color:var(--ink)}
+.search{width:220px}
+.search:focus,.select:focus{outline:2px solid #c9d6f5;outline-offset:1px}
+
+/* table */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.scroll{overflow:auto;max-height:78vh}
+table{border-collapse:separate;border-spacing:0;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:11px 12px;text-align:right;white-space:nowrap;font-size:14px;border-bottom:1px solid var(--line2)}
+thead th{position:sticky;top:0;z-index:2;background:#FBFAF7;color:var(--muted);font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;user-select:none;border-bottom:1px solid var(--line)}
+thead th:hover{color:var(--ink)}
+thead th.sorted{color:var(--ink)}
+thead th .ar{display:inline-block;width:9px;margin-left:3px;font-size:10px}
+th.l,td.l{text-align:left}
+.fund{position:sticky;left:0;z-index:1;background:var(--card);min-width:250px;max-width:300px;white-space:normal}
+thead th.fund{z-index:3;background:#FBFAF7}
+tbody tr:hover td{background-color:#FAF9F5}
+tbody tr:hover td.fund{background:#FAF9F5}
+.fn{font-weight:600;font-size:15px;color:var(--ink);line-height:1.25}
+.fm{font-size:12.5px;color:var(--muted);margin-top:2px}
+.fm b{font-weight:600;color:var(--ink2);letter-spacing:.02em}
+.star{width:34px;padding-right:0;text-align:center}
+.star button{background:none;border:0;cursor:pointer;font-size:17px;line-height:1;color:#CFCBC1;padding:2px}
+.star button.on{color:var(--gold)}
+td.n{color:var(--ink)}
+td.na{color:#B9BCC5}
+.pill{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:4px 10px;font-size:12.5px;font-weight:600}
+.p-Leader{background:var(--leader);color:#fff}
+.p-Strong{background:var(--strong);color:var(--strongInk)}
+.p-Fair{background:var(--fair);color:var(--fairInk)}
+.p-Lagging{background:var(--lag);color:var(--lagInk)}
+.mv{font-size:11px;opacity:.85}
+.empty{padding:48px;text-align:center;color:var(--muted)}
+
+.legend{display:flex;flex-wrap:wrap;gap:18px;align-items:center;color:var(--muted);font-size:13px;margin:14px 2px 0}
+.legend .sw{display:inline-block;width:22px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px}
+.foot{margin-top:36px;display:grid;grid-template-columns:1.3fr 1fr;gap:32px;color:var(--muted);font-size:13.5px;line-height:1.6}
+.foot h3{color:var(--ink);font-size:14px;margin:0 0 6px;font-weight:600}
+.foot p{margin:0 0 10px}
+.stale{color:var(--lagInk)}
+
+@media (max-width:1000px){
+  .tiles,.high{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 32px;margin-left:-32px;margin-right:-32px;padding:0 32px;scrollbar-width:none}
+  .tiles::-webkit-scrollbar,.high::-webkit-scrollbar{display:none}
+  .tile{flex:0 0 172px;scroll-snap-align:start}
+  .hl{flex:0 0 300px;scroll-snap-align:start}
+  .foot{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+  .wrap{padding:24px 16px 40px}
+  h1{font-size:28px}
+  .tiles,.high{margin-left:-16px;margin-right:-16px;padding:0 16px;scroll-padding:0 16px}
+  .tile{flex-basis:150px}
+  .hl{flex-basis:316px}
+  .c-nav{display:none}
+  .tile .v{font-size:24px}
+  .toolbar{flex-direction:column;align-items:stretch}
+  .tools{width:100%}
+  .search{flex:1;width:auto;min-width:0}
+  .fund{min-width:170px;max-width:190px}
+  .fn{font-size:14px}
+  th,td{padding:10px 9px}
+  .scroll{max-height:none}
+}
+
+/* ---------- look toggle ---------- */
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:20px}
+.look{display:inline-flex;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:3px;flex:none}
+.look button{border:0;background:none;font:inherit;font-size:13px;font-weight:600;color:var(--muted);padding:7px 14px;border-radius:999px;cursor:pointer}
+.look button.on{background:var(--ink);color:#fff}
+.finding,.cats{display:none}
+.asof{margin:8px 0 0;font-size:15px;color:var(--muted)}
+.asof b{color:var(--ink2);font-weight:600}
+
+/* ---------- premium ---------- */
+body.premium{--paper:#0B0D12;--card:rgba(255,255,255,.035);--ink:#F3EFE6;--ink2:#D9D4C8;--muted:#8E919B;
+  --line:rgba(255,255,255,.09);--line2:rgba(255,255,255,.055);--gold:#D8BC84;
+  background:
+    radial-gradient(1100px 520px at 12% -8%,rgba(216,188,132,.10),transparent 60%),
+    radial-gradient(900px 600px at 100% 0%,rgba(92,120,190,.12),transparent 60%),
+    #0B0D12;background-attachment:fixed}
+.premium .wrap{padding-top:56px}
+.premium .eyebrow{color:var(--gold);letter-spacing:.2em}
+.premium h1{font-family:"Instrument Serif",Georgia,serif;font-weight:400;font-size:64px;letter-spacing:-0.015em;line-height:1}
+.premium h1 em{font-style:italic;color:var(--gold)}
+.premium .asof{margin:12px 0 0;font-size:15px;color:var(--muted);letter-spacing:.01em}
+.premium .asof b{color:var(--ink2);font-weight:600}
+.premium .finding{display:block;font-size:20px;line-height:1.45;color:var(--ink2);max-width:760px;margin:22px 0 0;font-weight:400}
+.premium .finding b{color:var(--ink);font-weight:600}
+.premium .finding .g{color:var(--gold);font-weight:600}
+.premium .sub{margin-top:14px}
+.premium .rule{background:linear-gradient(90deg,var(--gold),rgba(216,188,132,.15) 35%,transparent)}
+.premium .look{background:rgba(255,255,255,.04)}
+.premium .look button.on{background:var(--gold);color:#16120A}
+
+.premium .tile{backdrop-filter:blur(6px);border-color:var(--line)}
+.premium .tile .v{font-family:"Instrument Serif",Georgia,serif;font-weight:400;font-size:38px;letter-spacing:-0.01em}
+.premium .up{color:#7FD8AE}.premium .dn{color:#F2907F}
+
+.premium .hl{background:linear-gradient(160deg,rgba(216,188,132,.14),rgba(255,255,255,.025) 55%);border:1px solid rgba(216,188,132,.28)}
+.premium .hl .k{color:var(--gold)}
+.premium .hl .num.up{color:#7FD8AE}.premium .hl .num.dn{color:#F2907F}
+.premium .hl .num{font-family:"Instrument Serif",Georgia,serif;font-weight:400;font-size:46px;color:var(--ink);letter-spacing:-0.01em}
+
+.premium .cats{display:block;margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:22px 24px 18px}
+.cats-h{flex-wrap:wrap;display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:14px}
+.cats-h h2{white-space:nowrap;font-family:"Instrument Serif",Georgia,serif;font-weight:400;font-size:28px;margin:0;color:var(--ink)}
+.cats-h span{color:var(--muted);font-size:13px}
+.cats-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:40px}
+.cb{width:100%;display:grid;grid-template-columns:150px minmax(0,1fr) 64px;align-items:center;gap:12px;padding:6px 0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;border-radius:6px}
+.cb:hover .cl{color:var(--ink)}
+.cl{font-size:13.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ct{display:block;position:relative;height:8px;border-radius:99px;background:rgba(255,255,255,.05)}
+.ct i{position:absolute;top:0;bottom:0;border-radius:99px}
+.ct .z{position:absolute;top:-3px;bottom:-3px;width:1px;background:rgba(255,255,255,.25)}
+.cv{text-align:right;font-variant-numeric:tabular-nums;font-size:13.5px;font-weight:600}
+
+.premium .chip{background:rgba(255,255,255,.03);color:var(--ink2)}
+.premium .chip:hover{border-color:rgba(255,255,255,.2)}
+.premium .chip.on{background:var(--ink);border-color:var(--ink);color:#0B0D12}
+.premium .search,.premium .select{background:rgba(255,255,255,.04);color:var(--ink)}
+.premium .select option{color:#111}
+.premium .search::placeholder{color:var(--muted)}
+
+.premium .card{background:rgba(16,19,26,.82);backdrop-filter:blur(8px)}
+.premium thead th{background:#12151C;color:var(--muted)}
+.premium thead th.fund{background:#12151C}
+.premium thead th.sorted{color:var(--gold)}
+.premium .fund{background:#10131A}
+.premium tbody tr:hover td{background-color:rgba(255,255,255,.03)}
+.premium tbody tr:hover td.fund{background:#151922}
+.premium .fn{font-weight:500;font-size:15.5px}
+.premium td.na{color:#4A4E59}
+.premium .star button{color:#4A4E59}
+.premium .star button.on{color:var(--gold)}
+.premium .p-Leader{background:var(--gold);color:#16120A}
+.premium .p-Strong{background:rgba(216,188,132,.12);color:#E8D3A6;box-shadow:inset 0 0 0 1px rgba(216,188,132,.35)}
+.premium .p-Fair{background:rgba(255,255,255,.06);color:#A9ACB5}
+.premium .p-Lagging{background:rgba(242,144,127,.10);color:#F2A595}
+.premium .foot h3{color:var(--ink)}
+.premium .legend .sw.pos{background:rgba(127,216,174,.28)!important}
+.premium .legend .sw.neg{background:rgba(242,144,127,.26)!important}
+@media (max-width:1000px){.cats-grid{grid-template-columns:1fr}}
+@media (max-width:640px){
+  .premium h1{font-size:44px}
+  .premium .finding{font-size:17px}
+  .top{flex-direction:column-reverse;gap:14px}
+  .cb{grid-template-columns:126px minmax(0,1fr) 54px;gap:10px}
+  .cl{font-size:13px}
+  .premium .cats{padding:18px 16px 14px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <p class="eyebrow">Every Fidelity fund, ranked</p>
+      <h1 id="h1">Fidelity Fund Scorecard</h1>
+      <p class="asof" id="asof"></p>
+    </div>
+    <div class="look" role="group" aria-label="Look">
+      <button type="button" data-look="premium">Premium</button>
+      <button type="button" data-look="classic">Classic</button>
+    </div>
+  </div>
+  <p class="finding" id="finding"></p>
+  <p class="sub" id="sub"></p>
+
+  <div class="rule"></div>
+  <div class="tiles" id="tiles"></div>
+  <div class="high" id="high"></div>
+  <section class="cats" id="cats">
+    <div class="cats-h"><h2>Category averages</h2><span id="cats-p"></span></div>
+    <div class="cats-grid" id="cats-g"></div>
+  </section>
+
+  <div class="controls">
+    <div class="chips" id="chips"></div>
+  </div>
+  <div class="toolbar">
+    <div class="count" id="count"></div>
+    <div class="tools">
+    <select class="select" id="sig" aria-label="Signal filter">
+      <option value="">All signals</option>
+      <option>Leader</option><option>Strong</option><option>Fair</option><option>Lagging</option>
+    </select>
+    <input class="search" id="q" type="search" placeholder="Search fund or ticker" aria-label="Search">
+    </div>
+  </div>
+
+  <div class="card"><div class="scroll"><table id="tbl"><thead></thead><tbody></tbody></table></div></div>
+
+  <div class="legend">
+    <span><span class="sw pos" style="background:rgba(30,122,79,.22)"></span>Ahead of category average</span>
+    <span><span class="sw neg" style="background:rgba(180,73,58,.20)"></span>Behind category average</span>
+    <span>3 years and longer are annualized</span>
+    <span>Tap a column to sort</span>
+  </div>
+
+  <div class="foot">
+    <div>
+      <h3>How the signal works</h3>
+      <p>Each fund is ranked against its category on 1, 3 and 5 year returns (weighted 30/40/30), with 15% of the score going to lower volatility. Categories with fewer than five funds rank against their wider group. The top quarter is <b>Leader</b>, then <b>Strong</b>, <b>Fair</b> and <b>Lagging</b>. Arrows show a move since last month.</p>
+      <p>It is a screen of past performance, built to narrow the list. It is not a buy or sell recommendation.</p>
+    </div>
+    <div>
+      <h3>Data</h3>
+      <p>Prices and total returns (dividends reinvested) come from public market data and refresh every weeknight after Fidelity posts NAVs. Risk is 36-month volatility relative to the S&amp;P 500, where 1.00 matches the market. Assets refresh monthly.</p>
+      <p id="stale"></p>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var COLS=[
+    {k:'star',label:'',cls:'star',nosort:true},
+    {k:'fund',label:'Fund',cls:'fund l'},
+    {k:'signal',label:'Signal',cls:'l'},
+    {k:'nav',label:'NAV',cls:'c-nav'},
+    {k:'d',label:'1D',ret:1},{k:'m1',label:'1M',ret:1},{k:'m3',label:'3M',ret:1},{k:'ytd',label:'YTD',ret:1},
+    {k:'y1',label:'1Y',ret:1},{k:'y3',label:'3Y',ret:1},{k:'y5',label:'5Y',ret:1},{k:'y10',label:'10Y',ret:1},{k:'y15',label:'15Y',ret:1},
+    {k:'relvol',label:'Risk'},
+    {k:'yield',label:'Yield'},
+    {k:'assets',label:'Assets'}
+  ];
+  var GROUPS=['All','Large Cap','Mid Cap','Small Cap','International','Sectors','Allocation','Bonds','My funds'];
+  var SIGRANK={Leader:4,Strong:3,Fair:2,Lagging:1};
+  var CATNAME=function(c){return c.toLowerCase().replace(/(^|[\s-])\S/g,function(m){return m.toUpperCase()}).replace('Etfs','ETFs')};
+
+  var state={grp:'All',q:'',sig:'',sort:'y1',dir:-1};
+  var look='premium';
+  try{look=localStorage.getItem('fsc-look')||'premium'}catch(e){}
+  var PLABEL={d:'1 day',m1:'1 month',m3:'3 months',ytd:'year to date',y1:'1 year',y3:'3 years, per year',y5:'5 years, per year',y10:'10 years, per year',y15:'15 years, per year'};
+  function applyLook(){
+    document.body.classList.toggle('premium',look==='premium');
+    var bs=document.querySelectorAll('.look button');
+    for(var i=0;i<bs.length;i++)bs[i].classList.toggle('on',bs[i].getAttribute('data-look')===look);
+    var h=document.getElementById('h1');h.textContent='';
+    if(look==='premium'){h.appendChild(document.createTextNode('Fidelity Fund '));h.appendChild(el('em',null,'Scorecard'))}
+    else h.textContent='Fidelity Fund Scorecard';
+  }
+  var mine={};
+  try{mine=JSON.parse(localStorage.getItem('fsc-mine')||'{}')||{}}catch(e){}
+  function saveMine(){try{localStorage.setItem('fsc-mine',JSON.stringify(mine))}catch(e){}}
+
+  var D,catStats={},visibleCols;
+
+  function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+  function pct(v,plus){if(v==null)return '–';var s=Math.abs(v).toFixed(1);return (v<0?'−':(plus&&v>0?'+':''))+s+'%'}
+  function num(v){return v==null?'–':Math.abs(v).toFixed(1)}
+  function money(v){if(v==null)return '–';if(v>=1000)return '$'+(v/1000).toFixed(v>=10000?0:1)+'B';return '$'+Math.round(v)+'M'}
+  function fmtDate(s){var p=s.split('-');var d=new Date(+p[0],+p[1]-1,+p[2]);return d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}
+
+  function init(data){
+    D=data;
+    // category means and spreads for shading
+    var by={};
+    D.funds.forEach(function(f){(by[f.cat]=by[f.cat]||[]).push(f)});
+    Object.keys(by).forEach(function(c){
+      var st={};
+      ['d','m1','m3','ytd','y1','y3','y5','y10','y15'].forEach(function(k){
+        var v=by[c].map(function(f){return f.ret[k]}).filter(function(x){return x!=null});
+        if(v.length<2){st[k]=null;return}
+        var m=v.reduce(function(a,b){return a+b},0)/v.length;
+        var sd=Math.sqrt(v.reduce(function(a,b){return a+(b-m)*(b-m)},0)/v.length)||1;
+        st[k]={m:m,sd:sd};
+      });
+      catStats[c]=st;
+    });
+    visibleCols=COLS.filter(function(c){
+      if(!c.ret&&c.k!=='yield')return true;
+      return D.funds.some(function(f){return (c.ret?f.ret[c.k]:f[c.k])!=null});
+    });
+    var sub=document.getElementById('sub');
+    sub.textContent='';
+    sub.appendChild(el('b',null,D.funds.length+' funds'));
+    sub.appendChild(document.createTextNode(' · Updates every weeknight'));
+    var ao=document.getElementById('asof');ao.textContent='Data as of ';ao.appendChild(el('b',null,fmtDate(D.asOf)));
+    var st=document.getElementById('stale');
+    if(D.stale&&D.stale.length){st.className='stale';st.textContent='Not refreshed in the last run: '+D.stale.join(', ')+'.'}
+    var bs=document.querySelectorAll('.look button');
+    for(var i=0;i<bs.length;i++)bs[i].addEventListener('click',function(){look=this.getAttribute('data-look');try{localStorage.setItem('fsc-look',look)}catch(e){}applyLook();render()});
+    applyLook();finding();
+    tiles();chips();head();render();
+    document.getElementById('q').addEventListener('input',function(e){state.q=e.target.value.trim().toLowerCase();render()});
+    document.getElementById('sig').addEventListener('change',function(e){state.sig=e.target.value;render()});
+  }
+
+  function tiles(){
+    var t=document.getElementById('tiles');t.textContent='';
+    D.indexes.forEach(function(ix){
+      var d=el('div','tile');
+      d.appendChild(el('div','k',ix.name));
+      var y=ix.ret.ytd;
+      var v=el('div','v '+(y<0?'dn':'up'),pct(y,true));d.appendChild(v);
+      d.appendChild(el('div','s','YTD · 1Y '+pct(ix.ret.y1,true)));
+      t.appendChild(d);
+    });
+  }
+
+  function filtered(){
+    return D.funds.filter(function(f){
+      if(state.grp==='My funds'){if(!mine[f.t])return false}
+      else if(state.grp!=='All'&&f.grp!==state.grp)return false;
+      if(state.sig&&f.signal!==state.sig)return false;
+      if(state.q&&(f.n+' '+f.t).toLowerCase().indexOf(state.q)<0)return false;
+      return true;
+    });
+  }
+
+  function highlights(rows){
+    var h=document.getElementById('high');h.textContent='';
+    function best(k){var b=null;rows.forEach(function(f){var v=f.ret[k];if(v!=null&&(!b||v>b.ret[k]))b=f});return b}
+    function card(label,f,val,n){
+      var c=el('div','hl');c.appendChild(el('div','k',label));
+      var r=el('div','row');
+      var n=el('div','name',f?f.n:'–');if(f){n.appendChild(el('small',null,f.t+' · '+CATNAME(f.cat)))}
+      r.appendChild(n);r.appendChild(el('div','num'+(n==null?'':n<0?' dn':' up'),val));c.appendChild(r);h.appendChild(c);
+    }
+    var a=best('y1'),b=best('y3');
+    card('Best 1 year',a,a?pct(a.ret.y1,true):'–',a?a.ret.y1:null);
+    card('Best 3 years, per year',b,b?pct(b.ret.y3,true):'–',b?b.ret.y3:null);
+    var L=rows.filter(function(f){return f.signal==='Leader'}).length;
+    var c=el('div','hl');c.appendChild(el('div','k','Leaders in view'));
+    var r=el('div','row');var n=el('div','name','Top quarter of their category');n.appendChild(el('small',null,'of '+rows.length+' funds shown'));
+    r.appendChild(n);r.appendChild(el('div','num up',String(L)));c.appendChild(r);h.appendChild(c);
+  }
+
+  function chips(){
+    var c=document.getElementById('chips');c.textContent='';
+    GROUPS.forEach(function(g){
+      var n=g==='All'?D.funds.length:g==='My funds'?Object.keys(mine).filter(function(k){return mine[k]}).length:D.funds.filter(function(f){return f.grp===g}).length;
+      var b=el('button','chip'+(state.grp===g?' on':''),g==='My funds'?'★ My funds':g);
+      b.appendChild(el('span','c',String(n)));
+      b.addEventListener('click',function(){state.grp=g;chips();render()});
+      c.appendChild(b);
+    });
+  }
+
+  function head(){
+    var tr=el('tr');
+    visibleCols.forEach(function(c){
+      var th=el('th',c.cls||'');th.textContent=c.label;
+      if(!c.nosort){
+        if(state.sort===c.k){th.classList.add('sorted');th.appendChild(el('span','ar',state.dir<0?'▼':'▲'))}
+        else th.appendChild(el('span','ar',''));
+        th.addEventListener('click',function(){
+          if(state.sort===c.k)state.dir=-state.dir;else{state.sort=c.k;state.dir=(c.k==='fund'||c.k==='relvol')?1:-1}
+          head();render();
+        });
+      }
+      tr.appendChild(th);
+    });
+    var th=document.querySelector('#tbl thead');th.textContent='';th.appendChild(tr);
+  }
+
+  function val(f,k){
+    if(k==='fund')return f.n.toLowerCase();
+    if(k==='signal')return f.signal?SIGRANK[f.signal]*1000+(f.score||0):null;
+    if(f.ret&&k in f.ret)return f.ret[k];
+    return f[k];
+  }
+
+  function shade(f,k,v){
+    var s=catStats[f.cat]&&catStats[f.cat][k];if(!s||v==null)return '';
+    var z=(v-s.m)/s.sd;var a=Math.min(Math.abs(z),2)/2*0.24;if(a<0.03)return '';
+    var P=look==='premium';
+    return 'rgba('+(z>0?(P?'127,216,174':'30,122,79'):(P?'242,144,127':'180,73,58'))+','+(P?a*1.15:a).toFixed(3)+')';
+  }
+
+  function catAvgs(k){
+    var by={};D.funds.forEach(function(f){var v=f.ret[k];if(v==null)return;(by[f.cat]=by[f.cat]||[]).push(v)});
+    return Object.keys(by).filter(function(c){return by[c].length>=2}).map(function(c){
+      return {cat:c,v:by[c].reduce(function(a,b){return a+b},0)/by[c].length,n:by[c].length};
+    });
+  }
+  function FUNDS(c){return c==='SELECT PORTFOLIOS'?'Select sector funds':c==='SECTOR ETFs'?'Sector ETFs':CATNAME(c)+' funds'}
+  function finding(){
+    var p=document.getElementById('finding');p.textContent='';
+    var a=catAvgs('ytd').sort(function(x,y){return y.v-x.v});if(!a.length)return;
+    var top=a[0],bot=a[a.length-1];
+    var L=D.funds.filter(function(f){return f.signal==='Leader'}).length;
+    p.appendChild(el('b',null,FUNDS(top.cat)));
+    p.appendChild(document.createTextNode(' lead the year so far, averaging '));
+    p.appendChild(el('span','g',pct(top.v,true)));
+    p.appendChild(document.createTextNode(', while '+FUNDS(bot.cat)+' trail at '+pct(bot.v,true)+'. '));
+    p.appendChild(el('b',null,L+' funds'));
+    p.appendChild(document.createTextNode(' rank as Leaders in their category.'));
+  }
+  function catBars(){
+    var k=/^(d|m1|m3|ytd|y1|y3|y5|y10|y15)$/.test(state.sort)?state.sort:'y1';
+    document.getElementById('cats-p').textContent=PLABEL[k]+' · tap a row to filter';
+    var a=catAvgs(k).sort(function(x,y){return y.v-x.v});
+    var g=document.getElementById('cats-g');g.textContent='';
+    if(!a.length){g.appendChild(el('div','cl','No data for this period yet.'));return}
+    var mx=Math.max.apply(null,a.map(function(r){return r.v})),mn=Math.min.apply(null,a.map(function(r){return r.v}));
+    var lo=Math.min(0,mn),hi=Math.max(0,mx),span=(hi-lo)||1,zero=(0-lo)/span*100;
+    var half=Math.ceil(a.length/2),cols=[el('div'),el('div')];
+    a.forEach(function(r,i){
+      var b=el('button','cb');b.type='button';
+      b.appendChild(el('span','cl',CATNAME(r.cat)));
+      var t=el('span','ct'),bar=el('i');
+      var x0=Math.min(zero,(r.v-lo)/span*100),w=Math.abs(r.v)/span*100;
+      bar.style.left=x0+'%';bar.style.width=Math.max(w,0.8)+'%';
+      bar.style.background=r.v>=0?'linear-gradient(90deg,rgba(216,188,132,.55),#D8BC84)':'linear-gradient(90deg,#F2907F,rgba(242,144,127,.5))';
+      t.appendChild(bar);var z=el('i','z');z.style.left=zero+'%';z.style.background='rgba(255,255,255,.25)';z.style.width='1px';z.style.borderRadius='0';t.appendChild(z);
+      b.appendChild(t);
+      b.appendChild(el('span','cv '+(r.v<0?'dn':'up'),pct(r.v,true)));
+      b.title=r.n+' funds';
+      b.addEventListener('click',function(){
+        var grp=D.funds.filter(function(f){return f.cat===r.cat})[0].grp;
+        state.grp=grp;chips();render();
+        document.querySelector('.controls').scrollIntoView({behavior:'smooth',block:'start'});
+      });
+      cols[i<half?0:1].appendChild(b);
+    });
+    g.appendChild(cols[0]);g.appendChild(cols[1]);
+  }
+
+  function render(){
+    var rows=filtered();
+    highlights(rows);
+    if(look==='premium')catBars();
+    var cnt=document.getElementById('count');cnt.textContent='';
+    cnt.appendChild(el('b',null,rows.length+' funds'));
+    var sc=COLS.filter(function(c){return c.k===state.sort})[0];
+    cnt.appendChild(document.createTextNode(' · sorted by '+(sc.label||'fund')+(state.dir<0?', high to low':', low to high')));
+    var k=state.sort,dir=state.dir;
+    rows.sort(function(a,b){
+      var x=val(a,k),y=val(b,k);
+      if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;
+      return (x<y?-1:x>y?1:0)*dir;
+    });
+    var tb=document.querySelector('#tbl tbody');tb.textContent='';
+    if(!rows.length){
+      var tr=el('tr'),td=el('td','empty',state.grp==='My funds'?'Tap the ☆ beside any fund to add it here.':'No funds match.');
+      td.colSpan=visibleCols.length;tr.appendChild(td);tb.appendChild(tr);return;
+    }
+    var frag=document.createDocumentFragment();
+    rows.forEach(function(f){
+      var tr=el('tr');
+      visibleCols.forEach(function(c){
+        var td=el('td',c.cls||'');
+        if(c.k==='star'){
+          var b=el('button',mine[f.t]?'on':'',mine[f.t]?'★':'☆');
+          b.setAttribute('aria-label',(mine[f.t]?'Remove ':'Add ')+f.n+' to my funds');
+          b.addEventListener('click',function(){if(mine[f.t])delete mine[f.t];else mine[f.t]=1;saveMine();chips();render()});
+          td.appendChild(b);
+        }else if(c.k==='fund'){
+          td.appendChild(el('div','fn',f.n));
+          var m=el('div','fm');m.appendChild(el('b',null,f.t));
+          m.appendChild(document.createTextNode(' · '+CATNAME(f.cat)+(f.closed?' · Closed':'')));
+          td.appendChild(m);
+        }else if(c.k==='signal'){
+          if(f.signal){
+            var p=el('span','pill p-'+f.signal,f.signal);
+            if(f.prev&&f.prev!==f.signal){p.appendChild(el('span','mv',SIGRANK[f.signal]>SIGRANK[f.prev]?'▲':'▼'));p.title='Was '+f.prev+' last month'}
+            td.appendChild(p);
+          }else{td.textContent='–';td.classList.add('na')}
+        }else if(c.ret){
+          var v=f.ret[c.k];td.textContent=pct(v);
+          if(v==null)td.classList.add('na');else{td.classList.add('n');var bg=shade(f,c.k,v);if(bg)td.style.backgroundColor=bg}
+        }else if(c.k==='nav'){td.textContent=f.nav!=null?'$'+f.nav.toFixed(2):'–'}
+        else if(c.k==='relvol'){td.textContent=f.relvol!=null?f.relvol.toFixed(2):'–';if(f.relvol==null)td.classList.add('na')}
+        else if(c.k==='yield'){td.textContent=f.yield!=null?f.yield.toFixed(2)+'%':'–';if(f.yield==null)td.classList.add('na')}
+        else if(c.k==='assets'){td.textContent=money(f.assets);if(f.assets==null)td.classList.add('na')}
+        tr.appendChild(td);
+      });
+      frag.appendChild(tr);
+    });
+    tb.appendChild(frag);
+  }
+
+  if(window.SCORECARD_DATA){init(window.SCORECARD_DATA)}
+  else{
+    fetch('data.json?v='+Date.now()).then(function(r){return r.json()}).then(init).catch(function(){
+      document.getElementById('sub').textContent='Could not load data.json.';
+    });
+  }
+})();
+</script>
+</body>
+</html>
