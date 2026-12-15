@@ -2,8 +2,8 @@ name: Nightly fund update
 
 on:
   schedule:
-    # 9:15 pm Eastern (01:15 UTC), Tuesday through Saturday, after Fidelity posts NAVs
-    - cron: "15 1 * * 2-6"
+    # About 6 am Eastern, Tuesday through Saturday, covering the prior day's close
+    - cron: "7 11 * * 2-6"
   workflow_dispatch: {}
 
 permissions:
