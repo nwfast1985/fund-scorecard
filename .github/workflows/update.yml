@@ -4,17 +4,24 @@ on:
   schedule:
     # About 6 am Eastern, Tuesday through Saturday, covering the prior day's close
     - cron: "7 11 * * 2-6"
+    # Backup run about 8:30 am Eastern, in case the first was delayed or skipped
+    - cron: "37 13 * * 2-6"
   workflow_dispatch: {}
 
 permissions:
   contents: write
 
+concurrency:
+  group: fund-update
+  cancel-in-progress: false
+
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
@@ -33,4 +40,5 @@ jobs:
           git config user.email "scorecard-bot@users.noreply.github.com"
           git add data.json snapshots
           git diff --cached --quiet || git commit -m "Update data $(date -u +%F)"
+          git pull --rebase
           git push
