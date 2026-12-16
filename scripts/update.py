@@ -134,8 +134,17 @@ def last_session_expected():
 def fetch_fresh(tickers, fund_tickers):
     """Download, and if prices look a day behind, wait and try again."""
     want = last_session_expected()
+    today = dt.datetime.now(ZoneInfo("America/New_York")).date()
     for attempt in range(1, FRESH_TRIES + 1):
         series = yahoo(tickers)
+        # keep only finished trading days: a run during market hours would otherwise
+        # pick up today's partial index bar and think every fund is a day behind
+        for t in list(series):
+            done = series[t][series[t].index.date < today]
+            if len(done) > 5:
+                series[t] = done
+            else:
+                del series[t]
         ref = series["^GSPC"].index[-1].date() if "^GSPC" in series else None
         have = [series[t].index[-1].date() for t in fund_tickers if t in series]
         behind = sum(1 for d in have if ref and d < ref)
