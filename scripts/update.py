@@ -134,9 +134,15 @@ def yahoo(tickers):
 
 
 def last_session_expected():
-    """Most recent weekday before today, in New York time (the morning run's target)."""
+    """Most recent trading day before today, in New York time (the morning run's target).
+    Skips weekends and stock market holidays such as New Year's Day and Good Friday."""
+    try:
+        import holidays
+        closed = holidays.NYSE(years=range(dt.date.today().year - 1, dt.date.today().year + 1))
+    except Exception:
+        closed = {}
     d = dt.datetime.now(ZoneInfo("America/New_York")).date() - dt.timedelta(days=1)
-    while d.weekday() >= 5:
+    while d.weekday() >= 5 or d in closed:
         d -= dt.timedelta(days=1)
     return d
 
