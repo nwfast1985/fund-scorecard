@@ -38,7 +38,7 @@ jobs:
         run: |
           git config user.name  "scorecard-bot"
           git config user.email "scorecard-bot@users.noreply.github.com"
-          git add data.json snapshots
+          git add data.json snapshots distributions.json 2>/dev/null || git add data.json snapshots
           git diff --cached --quiet || git commit -m "Update data $(date -u +%F)"
           git pull --rebase
           git push
