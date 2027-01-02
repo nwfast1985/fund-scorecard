@@ -31,6 +31,10 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
 FRESH_TRIES = 3            # full re-downloads allowed when prices look a day behind
 FRESH_WAIT = 300           # seconds between those tries
+DIST_FILE = ROOT / "distributions.json"
+TIINGO_BUDGET = 45         # Tiingo free tier allows 50 requests an hour
+TIINGO_DAYS = 430          # how far back each Tiingo check looks
+SUSPECT_GAP = 0.03          # unexplained one-day drop vs the S&P 500 that moves a fund to the front of the Tiingo queue
 
 
 def load_universe():
@@ -77,6 +81,12 @@ def _yahoo_one(sess, t, p1, p2):
                .tz_convert(tz).tz_localize(None).normalize())
         df = _clean(pd.Series(q["close"], index=idx, dtype="float64"),
                     pd.Series(adj, index=idx, dtype="float64"), idx)
+        dist = {}
+        for kind in ("dividends", "capitalGains"):
+            for ev in (res.get("events", {}).get(kind) or {}).values():
+                d = pd.Timestamp(ev["date"], unit="s", tz="UTC").tz_convert(tz).tz_localize(None).normalize()
+                dist[d] = dist.get(d, 0.0) + float(ev.get("amount") or 0)
+        df.attrs["dist"] = dist
         return df if len(df) > 5 else None
     print("gave up after retries:", t)
     return None
@@ -157,6 +167,110 @@ def fetch_fresh(tickers, fund_tickers):
             time.sleep(FRESH_WAIT)
     print("still behind after retries (market holiday or Yahoo delay); publishing what we have")
     return series
+
+
+def load_dist_cache():
+    try:
+        return json.loads(DIST_FILE.read_text())
+    except Exception:
+        return {}
+
+
+def _align(date_str, index):
+    """First trading day on or after a distribution's ex-date."""
+    d = pd.Timestamp(date_str).normalize()
+    pos = index.searchsorted(d)
+    return index[pos] if pos < len(index) else None
+
+
+def distributions_for(t, df, cache):
+    """Yahoo's distributions, with Tiingo's taking over for the period Tiingo covers.
+    Yahoo sometimes never records a payout (often the late-December capital gains),
+    and a missing payout makes the fund look like it lost money."""
+    dist = {d: a for d, a in (df.attrs.get("dist") or {}).items()}
+    c = cache.get(t)
+    if c and c.get("from"):
+        start = pd.Timestamp(c["from"])
+        dist = {d: a for d, a in dist.items() if d < start}
+        for ds, amt in (c.get("events") or {}).items():
+            d = _align(ds, df.index)
+            if d is not None and amt:
+                dist[d] = dist.get(d, 0.0) + float(amt)
+    return dist
+
+
+def total_return_index(df, dist):
+    """Growth of $1 with every distribution reinvested on its ex-date."""
+    close = df["close"]
+    prev = close.shift(1)
+    d = pd.Series(0.0, index=close.index)
+    for day, amt in dist.items():
+        if day in d.index:
+            d[day] += amt
+    growth = ((close + d) / prev).fillna(1.0)
+    return growth.cumprod() * float(close.iloc[0])
+
+
+def suspects(series, fund_tickers, cache, today):
+    """Funds with a big one-day drop (vs the S&P 500) that no known payout explains."""
+    if "^GSPC" not in series:
+        return []
+    mkt = series["^GSPC"]["close"].pct_change()
+    since = pd.Timestamp(today) - pd.Timedelta(days=75)
+    out = []
+    for t in fund_tickers:
+        if t not in series:
+            continue
+        df = series[t]
+        dist = distributions_for(t, df, cache)
+        r = ((df["close"] + pd.Series(dist).reindex(df.index).fillna(0)) / df["close"].shift(1) - 1)
+        r = r[r.index >= since]
+        resid = r - mkt.reindex(r.index).fillna(0)
+        hits = resid[resid < -SUSPECT_GAP]
+        checked = pd.Timestamp((cache.get(t) or {}).get("checked", "1900-01-01"))
+        if len(hits) and hits.index[-1] > checked:
+            out.append((float(hits.min()), t))
+    return [t for _, t in sorted(out)]
+
+
+def refresh_tiingo(series, fund_tickers, cache, key):
+    """Check a batch of funds' payouts on Tiingo: suspicious funds first, then the
+    ones checked longest ago. Results are saved so each fund is only re-checked
+    every few days."""
+    today = dt.date.today()
+    order = suspects(series, fund_tickers, cache, today)
+    flagged = set(order)
+    rest = sorted((t for t in fund_tickers if t not in flagged),
+                  key=lambda t: (cache.get(t) or {}).get("checked", ""))
+    order += rest
+    start = (today - dt.timedelta(days=TIINGO_DAYS)).isoformat()
+    done = 0
+    for t in order:
+        if done >= TIINGO_BUDGET:
+            break
+        last = (cache.get(t) or {}).get("checked")
+        if t not in flagged and last and (today - dt.date.fromisoformat(last)).days < 3:
+            continue
+        try:
+            r = requests.get(f"https://api.tiingo.com/tiingo/daily/{t}/prices",
+                             params={"startDate": start, "token": key}, timeout=30,
+                             headers={"Content-Type": "application/json"})
+        except requests.RequestException as e:
+            print("tiingo error", t, e)
+            continue
+        done += 1
+        if r.status_code == 429 or "allocation" in r.text[:300].lower():
+            print("tiingo hourly limit reached; the rest wait for the next run")
+            break
+        if r.status_code != 200:
+            print("tiingo", t, r.status_code)
+            continue
+        rows = r.json() if r.text.startswith("[") else []
+        ev = {row["date"][:10]: round(float(row.get("divCash") or 0), 6) for row in rows
+              if float(row.get("divCash") or 0) > 0}
+        cache[t] = {"checked": today.isoformat(), "from": start, "events": ev}
+    print(f"tiingo: checked {done} funds ({len(flagged)} flagged for unexplained drops)")
+    return cache
 
 
 def tiingo(ticker, key):
@@ -248,6 +362,15 @@ def main():
             except Exception as e:
                 print("tiingo failed", t, e)
     print(f"prices for {len(series)} of {len(tickers)} tickers")
+
+    cache = load_dist_cache()
+    if key:
+        cache = refresh_tiingo(series, fund_tickers, cache, key)
+        DIST_FILE.write_text(json.dumps(cache, separators=(",", ":"), sort_keys=True))
+    for t in fund_tickers:
+        if t in series and "dist" in series[t].attrs:
+            df = series[t]
+            df["adj"] = total_return_index(df, distributions_for(t, df, cache))
 
     bench_m = monthly(series[SP500_PROXY]["adj"]) if SP500_PROXY in series else None
     funds, stale = [], []
